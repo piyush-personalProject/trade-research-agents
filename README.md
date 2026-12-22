@@ -15,10 +15,11 @@ The system takes a stock symbol, produces research briefs from several specialis
 5. [Prerequisites](#prerequisites)
 6. [Setup](#setup)
 7. [Tiger MCP Configuration](#tiger-mcp-configuration)
-8. [Running](#running)
-9. [Tracing](#tracing)
-10. [Configuration Files](#configuration-files)
-11. [Troubleshooting](#troubleshooting)
+8. [Trading guardrails](#trading-guardrails)
+9. [Running](#running)
+10. [Tracing](#tracing)
+11. [Configuration Files](#configuration-files)
+12. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -211,20 +212,36 @@ Copy-Item .env.example .env
 # 4. Edit .env with your real credentials (see below)
 ```
 
-### Linux / macOS (bash)
+### Linux / macOS (bash) — full quick start from a fresh checkout
 
 ```bash
-# 1. Create and activate a virtual environment
+# 1. Clone the repository
+git clone https://github.com/piyush-personalProject/trade-research-agents.git
+cd trade-research-agents
+
+# 2. Create and activate a virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 2. Install the package and dependencies
+# 3. Install the package and dependencies
 pip install -e .
 
-# 3. Create your environment file from the template
+# 4. Create your environment file from the template
 cp .env.example .env
+# Edit .env with your real credentials (see below). Start safely with:
+#   TIGER_ENVIRONMENT=SANDBOX
+#   TIGER_DRY_RUN=true
 
-# 4. Edit .env with your real credentials (see below)
+# 5. One-time Tiger MCP OAuth authorization (opens a browser; approve access)
+python scripts/tiger_auth.py
+# If the browser is remote/headless, paste the redirected
+# localhost:3000/callback?code=... URL when prompted.
+
+# 6. (optional) enable CrewAI trace upload
+.venv/bin/crewai traces enable
+
+# 7. Run
+python -m src.main NVDA
 ```
 
 ---
@@ -252,6 +269,7 @@ Actual secrets live in `.env` (never commit this file; it is git-ignored). Copy
 | `TIGER_TIGER_ID` | Tiger developer app id (required for order placement) |
 | `TIGER_PRIVATE_KEY` | RSA private key for OpenAPI signing (PEM, path, or base64) |
 | `TIGER_DRY_RUN` | `true` (default) = preview orders only; `false` = place live orders |
+| `TIGER_MAX_ORDER_NOTIONAL` | Per-order notional cap in dollars (default `10000`) |
 
 ### 2. One-time OAuth authorization
 
@@ -301,6 +319,24 @@ The read-only MCP tools are attached to **both** the research agents (via
 order tools are attached **only** to the Trading Analyst via `get_tiger_trade_tools()`
 in `src/agents/trading_agent.py`. Research agents have no order tools and cannot place
 orders.
+
+---
+
+## Trading guardrails
+
+Before any order is previewed or placed, hard code-level checks run in
+`src/tools/guardrails.py` (enforced in `src/tools/tiger_trade_tools.py`):
+
+- **Max order notional** — an order whose value exceeds `$10,000`
+  (`TIGER_MAX_ORDER_NOTIONAL`) is rejected.
+- **Mandatory stop loss** — every BUY/SELL order must include a `stop_loss` price on
+  the correct side of the entry; on live placement a stop-loss order is submitted
+  automatically on the opposite side.
+- **No leveraged ETFs** — leveraged/inverse ETF tickers (e.g. `TQQQ`, `SOXL`, `UPRO`)
+  and `2x`/`3x`/`4x`/`5x` multipliers are rejected.
+
+These are code-level checks, not prompt suggestions, so a misbehaving agent cannot
+exceed them.
 
 ---
 
