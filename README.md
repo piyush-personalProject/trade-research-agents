@@ -15,8 +15,9 @@ The system takes a stock symbol, produces research briefs from several specialis
 5. [Setup](#setup)
 6. [Tiger MCP Configuration](#tiger-mcp-configuration)
 7. [Running](#running)
-8. [Configuration Files](#configuration-files)
-9. [Troubleshooting](#troubleshooting)
+8. [Tracing](#tracing)
+9. [Configuration Files](#configuration-files)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -72,9 +73,12 @@ The default profiles are six specialist researchers:
 | `portfolio_strategist` | BlackRock-style portfolio construction (allocation, ETFs, IPS, rebalancing) |
 | `quant_technical` | Citadel-grade technical analysis (trends, indicators, patterns, entry/stop/target) |
 
-Each research agent has **no tools of its own** (`tools=[]`). It relies on the LLM's
-reasoning to produce a *concise, structured* brief rather than raw data dumps. Each
-brief includes:
+Each research agent is wired to the **read-only Tiger MCP tools** via
+`get_tiger_tools()` — live quotes (`tiger_market_data`), positions
+(`tiger_positions`), account info (`tiger_account_info`), and symbol search
+(`tiger_search_symbols`) — so it can pull current market data to ground its analysis.
+It combines that data with the LLM's reasoning to produce a *concise, structured*
+brief rather than a raw data dump. Each brief includes:
 
 - Specialty analysis (technical / fundamental / sentiment)
 - A directional bias — **bullish / bearish / neutral** — with rationale
@@ -91,9 +95,10 @@ passed to the trading analyst, which chooses the most relevant one.
 produce a concrete trade recommendation grounded in the research brief, while
 respecting risk limits and account constraints.
 
-Unlike the research agent, the trading analyst is **attached to live Tiger Broker tools**
-via `get_tiger_tools()`. It is expected to *call these tools itself* during the task to
-gather hard evidence:
+The trading analyst is **attached to the live Tiger Broker tools** — the same read-only
+MCP tools via `get_tiger_tools()` as the research agents, plus the order-execution tools
+via `get_tiger_trade_tools()`. It is expected to *call these tools itself* during the
+task to gather hard evidence and act:
 
 | It can ask Tiger Broker for... | Using the tool |
 |--------------------------------|----------------|
@@ -112,7 +117,7 @@ Its output contract (defined by `create_trading_task`) is:
 > scopes are `:read`), so it provides quotes, positions, and account data only.
 > **Order execution** goes through Tiger's *OpenAPI REST* gateway (the official
 > `tigeropen` SDK) via `src/tools/tiger_trade_tools.py`, which is wired only to the
-> trading analyst. The research analyst has no tools and never places orders.
+> trading analyst. Research agents get the read-only MCP tools but never place orders.
 > Execution is **off by default** (`TIGER_DRY_RUN=true` previews orders instead of
 > submitting them).
 
@@ -232,7 +237,7 @@ on the same machine) paste the redirected `localhost:3000/callback?code=...` URL
 prompted. The resulting tokens are cached in `.tiger_mcp_tokens.json` (git-ignored) and
 refreshed automatically thereafter. Re-run with `--reset` to force a fresh authorization.
 
-### 3. Tools exposed to the Trading Analyst
+### 3. Tools exposed to the agents
 
 `src/tools/tiger_mcp_tools.py` defines four read-only CrewAI tools backed by the remote
 MCP server:
@@ -254,9 +259,11 @@ OpenAPI REST gateway (the `tigeropen` SDK):
 | `TigerCancelOrderTool` | `tiger_cancel_order` | `cancel_order` | Cancel an open order by id |
 | `TigerOrderStatusTool` | `tiger_order_status` | `get_order` | Query order status/fills |
 
-The read-only tools are attached to the Trading Analyst via `get_tiger_tools()` and the
-order tools via `get_tiger_trade_tools()` in `src/agents/trading_agent.py`. The research
-agent is created with `tools=[]` and cannot place orders.
+The read-only MCP tools are attached to **both** the research agents (via
+`get_tiger_tools()` in `src/agents/research_agent.py`) and the Trading Analyst. The
+order tools are attached **only** to the Trading Analyst via `get_tiger_trade_tools()`
+in `src/agents/trading_agent.py`. Research agents have no order tools and cannot place
+orders.
 
 ---
 
@@ -271,6 +278,27 @@ python -m src.main TSLA
 ```
 
 The crew runs research first, then trading, and prints the final result.
+
+---
+
+## Tracing
+
+CrewAI built-in tracing is enabled (`tracing=True` on the `Crew` in `src/main.py`),
+which records agent decisions, task timelines, tool calls, and LLM calls for each run.
+
+```powershell
+# One-time: opt in to trace collection
+.venv\Scripts\crewai.exe traces enable
+
+# Run the crew; a trace link is printed when it finishes
+python -m src.main AMD
+```
+
+Open the printed `View traces: <link>` URL to inspect the run in the CrewAI AMP
+dashboard (`app.crewai.com`). Once `crewai traces enable` has been run (or you answer
+`y` at the first-run prompt), every run uploads its trace automatically. Traces can be
+viewed without a full account via the ephemeral link; run `crewai login` to tie traces
+to a persistent account.
 
 ---
 
