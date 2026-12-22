@@ -193,6 +193,10 @@ npm package.
 
 ## Setup
 
+The steps are the same on all platforms; only the activation command differs.
+
+### Windows (PowerShell)
+
 ```powershell
 # 1. Create and activate a virtual environment
 python -m venv .venv
@@ -203,6 +207,22 @@ pip install -e .
 
 # 3. Create your environment file from the template
 Copy-Item .env.example .env
+
+# 4. Edit .env with your real credentials (see below)
+```
+
+### Linux / macOS (bash)
+
+```bash
+# 1. Create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 2. Install the package and dependencies
+pip install -e .
+
+# 3. Create your environment file from the template
+cp .env.example .env
 
 # 4. Edit .env with your real credentials (see below)
 ```
@@ -237,8 +257,16 @@ Actual secrets live in `.env` (never commit this file; it is git-ignored). Copy
 
 The first time the tools are used, Tiger requires interactive approval. Run:
 
+**Windows (PowerShell):**
+
 ```powershell
 .venv\Scripts\python.exe scripts\tiger_auth.py
+```
+
+**Linux / macOS (bash):**
+
+```bash
+.venv/bin/python scripts/tiger_auth.py
 ```
 
 This prints an authorization URL. Open it, approve access, and (if the browser is not
@@ -278,7 +306,10 @@ orders.
 
 ## Running
 
-```powershell
+The command is the same on both platforms (use `python3` on Linux if `python` is not
+aliased):
+
+```bash
 # Use the default symbol (AAPL)
 python -m src.main
 
@@ -298,6 +329,16 @@ which records agent decisions, task timelines, tool calls, and LLM calls for eac
 ```powershell
 # One-time: opt in to trace collection
 .venv\Scripts\crewai.exe traces enable
+
+# Run the crew; a trace link is printed when it finishes
+python -m src.main AMD
+```
+
+**Linux / macOS (bash):**
+
+```bash
+# One-time: opt in to trace collection
+.venv/bin/crewai traces enable
 
 # Run the crew; a trace link is printed when it finishes
 python -m src.main AMD
@@ -325,9 +366,9 @@ to a persistent account.
 ## Troubleshooting
 
 - **`Error fetching quote for ...` / `Error fetching account info: ...`** — the cached
-  token is missing or expired. Re-run `scripts\tiger_auth.py` to re-authorize.
+  token is missing or expired. Re-run `scripts/tiger_auth.py` to re-authorize.
 - **`Token refresh failed`** — the cached refresh token was revoked or rotated
-  externally; run `scripts\tiger_auth.py --reset`.
+  externally; run `scripts/tiger_auth.py --reset`.
 - **OpenAI errors** — confirm `OPENAI_API_KEY` is set in `.env`.
 - **`mcp` import errors** — run `pip install -e .` to install all declared dependencies.
 - **`The 'tigeropen' package is not installed`** — run `pip install tigeropen` (or
