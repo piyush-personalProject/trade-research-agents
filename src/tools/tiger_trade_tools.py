@@ -22,12 +22,15 @@ Safety: order placement is *off by default*. With ``TIGER_DRY_RUN=true`` the
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import Any, List, Optional
 
 from crewai.tools import BaseTool
 from pydantic import BaseModel, Field
+
+from src.tools.guardrails import check_notional, check_stop_loss, check_symbol_allowed
 
 TIGER_TIGER_ID = os.getenv("TIGER_TIGER_ID", "").strip()
 TIGER_ACCOUNT = os.getenv("TIGER_ACCOUNT_NUMBER", "").strip()
@@ -74,13 +77,32 @@ def _get_private_key() -> str:
 def _build_trade_client():
     """Construct a ``tigeropen`` TradeClient from environment configuration."""
     try:
-        from tigeropen.tiger_open_config import TigerOpenClientConfig
         from tigeropen.trade.trade_client import TradeClient
     except ImportError as exc:  # pragma: no cover - depends on install
         raise RuntimeError(
             "The 'tigeropen' package is not installed. Run `pip install tigeropen` "
             "to enable order placement."
         ) from exc
+
+    return TradeClient(_build_client_config())
+
+
+def _build_quote_client():
+    """Construct a ``tigeropen`` QuoteClient for latest-price lookups."""
+    try:
+        from tigeropen.quote.quote_client import QuoteClient
+    except ImportError as exc:  # pragma: no cover - depends on install
+        raise RuntimeError(
+            "The 'tigeropen' package is not installed. Run `pip install tigeropen` "
+            "to enable quoting."
+        ) from exc
+
+    return QuoteClient(_build_client_config())
+
+
+def _build_client_config():
+    """Build a ``TigerOpenClientConfig`` from environment configuration."""
+    from tigeropen.tiger_open_config import TigerOpenClientConfig
 
     if not TIGER_TIGER_ID:
         raise RuntimeError(
@@ -104,7 +126,7 @@ def _build_trade_client():
         # The sandbox gateway signs responses with the same public key as PROD,
         # so only the endpoint changes; do not override tiger_public_key here.
         config.server_url = SANDBOX_SERVER_URL
-    return TradeClient(config)
+    return config
 
 
 def _build_order(
@@ -145,6 +167,58 @@ def _preview_text(preview: Any) -> str:
         return repr(preview)
 
 
+def _get_latest_price(symbol: str) -> Optional[float]:
+    """Latest traded price for a symbol, or None when unavailable."""
+    try:
+        frame = _build_quote_client().get_stock_briefs([symbol])
+    except Exception:
+        return None
+    if frame is None or frame.empty:
+        return None
+    price = frame.iloc[0].get("latest_price")
+    try:
+        value = float(price)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def _resolve_entry_price(
+    order_type: str, limit_price: Optional[float], symbol: str
+) -> Optional[float]:
+    """The price used to check the notional cap and stop-loss direction."""
+    if order_type.upper() == "LMT":
+        return limit_price
+    return _get_latest_price(symbol)
+
+
+def _enforce_guardrails(
+    symbol: str,
+    action: str,
+    quantity: int,
+    order_type: str,
+    limit_price: Optional[float],
+    stop_loss: Optional[float],
+) -> None:
+    """Run all hard guardrails, raising ``GuardrailViolation`` on any breach."""
+    check_symbol_allowed(symbol)
+    entry_price = _resolve_entry_price(order_type, limit_price, symbol)
+    check_notional(quantity, entry_price)
+    check_stop_loss(stop_loss, action, entry_price)
+
+
+def _build_stop_loss_order(
+    client, symbol: str, currency: str, action: str, quantity: int, stop_loss: float
+):
+    """A stop order on the opposite side, protecting the filled position."""
+    from tigeropen.common.util.contract_utils import stock_contract
+    from tigeropen.common.util.order_utils import stop_order
+
+    contract = stock_contract(symbol, currency)
+    stop_action = "SELL" if action.upper() == "BUY" else "BUY"
+    return stop_order(client._account, contract, stop_action, quantity, stop_loss)
+
+
 class TigerOrderInput(BaseModel):
     symbol: str = Field(..., description="Ticker symbol, e.g. 'AAPL'")
     currency: str = Field(default="USD", description="Trading currency, e.g. USD/HKD")
@@ -157,6 +231,9 @@ class TigerOrderInput(BaseModel):
     time_in_force: str = Field(default="DAY", description="DAY or GTC")
     outside_rth: bool = Field(
         default=False, description="Allow pre/after-hours trading (US only)"
+    )
+    stop_loss: float = Field(
+        ..., description="Stop-loss price (mandatory for all BUY/SELL orders)"
     )
 
 
@@ -178,8 +255,12 @@ class TigerPlaceOrderTool(BaseTool):
         limit_price: Optional[float] = None,
         time_in_force: str = "DAY",
         outside_rth: bool = False,
+        stop_loss: float = 0.0,
     ) -> str:
         try:
+            _enforce_guardrails(
+                symbol, action, quantity, order_type, limit_price, stop_loss
+            )
             client = _build_trade_client()
             order = _build_order(
                 client, symbol, currency, action, quantity, order_type,
@@ -188,7 +269,7 @@ class TigerPlaceOrderTool(BaseTool):
             summary = f"{action.upper()} {quantity} {symbol} ({order_type.upper()}"
             if limit_price is not None:
                 summary += f" @ {limit_price}"
-            summary += ")"
+            summary += f", stop loss @ {stop_loss})"
 
             if TIGER_DRY_RUN:
                 preview = client.preview_order(order)
@@ -197,7 +278,14 @@ class TigerPlaceOrderTool(BaseTool):
                     f"{summary}. Preview: {_preview_text(preview)}"
                 )
             order_id = client.place_order(order)
-            return f"Order placed successfully: {summary}. Order ID: {order_id}"
+            stop = _build_stop_loss_order(
+                client, symbol, currency, action, quantity, stop_loss
+            )
+            stop_id = client.place_order(stop)
+            return (
+                f"Order placed successfully: {summary}. Order ID: {order_id}. "
+                f"Stop-loss order ID: {stop_id}"
+            )
         except Exception as exc:
             return f"Error placing order for {symbol}: {exc}"
 
@@ -217,15 +305,22 @@ class TigerPreviewOrderTool(BaseTool):
         limit_price: Optional[float] = None,
         time_in_force: str = "DAY",
         outside_rth: bool = False,
+        stop_loss: float = 0.0,
     ) -> str:
         try:
+            _enforce_guardrails(
+                symbol, action, quantity, order_type, limit_price, stop_loss
+            )
             client = _build_trade_client()
             order = _build_order(
                 client, symbol, currency, action, quantity, order_type,
                 limit_price, time_in_force, outside_rth,
             )
             preview = client.preview_order(order)
-            return f"Order preview: {_preview_text(preview)}"
+            return (
+                f"Order preview: {_preview_text(preview)}. "
+                f"Stop loss will be placed at {stop_loss} on execution."
+            )
         except Exception as exc:
             return f"Error previewing order for {symbol}: {exc}"
 

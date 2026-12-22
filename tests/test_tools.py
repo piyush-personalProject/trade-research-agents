@@ -8,6 +8,7 @@ from src.tools.tiger_mcp_tools import _extract_text, get_tiger_tools
 from src.tools.tiger_trade_tools import (
     _build_order,
     _build_trade_client,
+    _enforce_guardrails,
     _get_private_key,
     get_tiger_trade_tools,
 )
@@ -104,3 +105,21 @@ def test_build_trade_client_requires_tiger_id(monkeypatch):
     monkeypatch.setattr(trade_tools, "TIGER_TIGER_ID", "")
     with pytest.raises(RuntimeError):
         _build_trade_client()
+
+
+def test_enforce_guardrails_rejects_leveraged_etf():
+    from src.tools.guardrails import GuardrailViolation
+
+    with pytest.raises(GuardrailViolation):
+        _enforce_guardrails("TQQQ", "BUY", 10, "LMT", 100.0, 90.0)
+
+
+def test_enforce_guardrails_rejects_missing_stop_loss():
+    from src.tools.guardrails import GuardrailViolation
+
+    with pytest.raises(GuardrailViolation):
+        _enforce_guardrails("AAPL", "BUY", 10, "LMT", 100.0, None)
+
+
+def test_enforce_guardrails_accepts_valid_limit_order():
+    _enforce_guardrails("AAPL", "BUY", 50, "LMT", 100.0, 90.0)
