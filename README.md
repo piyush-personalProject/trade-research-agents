@@ -10,14 +10,15 @@ The system takes a stock symbol, produces research briefs from several specialis
 
 1. [Overview](#overview)
 2. [How the Agents Work](#how-the-agents-work)
-3. [Project Structure](#project-structure)
-4. [Prerequisites](#prerequisites)
-5. [Setup](#setup)
-6. [Tiger MCP Configuration](#tiger-mcp-configuration)
-7. [Running](#running)
-8. [Tracing](#tracing)
-9. [Configuration Files](#configuration-files)
-10. [Troubleshooting](#troubleshooting)
+3. [Architecture](#architecture)
+4. [Project Structure](#project-structure)
+5. [Prerequisites](#prerequisites)
+6. [Setup](#setup)
+7. [Tiger MCP Configuration](#tiger-mcp-configuration)
+8. [Running](#running)
+9. [Tracing](#tracing)
+10. [Configuration Files](#configuration-files)
+11. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -140,6 +141,14 @@ Trading Analyst (quantitative validation)
               ▼
    BUY / SELL / HOLD recommendation + rationale + risk note
 ```
+
+---
+
+## Architecture
+
+For the full architecture — detailed diagrams (component, sequence, tool-routing, and data
+flow), how CrewAI glues agents/tasks together, and the rationale behind each design choice —
+see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
