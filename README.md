@@ -351,7 +351,17 @@ python -m src.main
 
 # Specify a symbol
 python -m src.main TSLA
+
+# Run only specific research agents (omit --agents to run all)
+python -m src.main NVDA --agents risk_analyst,quant_technical
+
+# Research only, skip the trading analyst
+python -m src.main NVDA --agents risk_analyst --no-trading
 ```
+
+Valid `--agents` names are the `research_agents` keys in `config/agents.yaml`:
+`equity_screener`, `dcf_valuator`, `risk_analyst`, `earnings_analyst`,
+`portfolio_strategist`, `quant_technical`.
 
 The crew runs research first, then trading, and prints the final result.
 

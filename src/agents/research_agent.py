@@ -23,9 +23,21 @@ def load_research_agent_configs() -> dict:
     return profiles
 
 
-def create_research_agents(llm=None) -> List[Agent]:
-    """Build one CrewAI Agent per research profile defined in config."""
+def create_research_agents(llm=None, only=None) -> List[Agent]:
+    """Build CrewAI Agents for research profiles in config.
+
+    only: optional iterable of profile names (config/agents.yaml keys).
+    None/empty builds all profiles. Unknown names raise ValueError.
+    """
     profiles = load_research_agent_configs()
+    if only:
+        unknown = [n for n in only if n not in profiles]
+        if unknown:
+            raise ValueError(
+                f"Unknown research agent(s): {', '.join(unknown)}. "
+                f"Valid names: {', '.join(profiles)}"
+            )
+        profiles = {name: profiles[name] for name in only}
     tools = get_tiger_tools()
     agents = []
     for name, cfg in profiles.items():

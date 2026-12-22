@@ -32,25 +32,38 @@ from src.agents.trading_agent import create_trading_agent
 from src.tasks.research_task import create_research_tasks, create_trading_task
 
 
-def run(symbol: str = "AAPL"):
+def run(symbol: str = "AAPL", only_agents=None, include_trading: bool = True):
     load_dotenv()
 
     agent_configs = load_research_agent_configs()
-    research_agents = create_research_agents()
-    trading_agent = create_trading_agent()
+    if only_agents:
+        unknown = [n for n in only_agents if n not in agent_configs]
+        if unknown:
+            raise SystemExit(
+                f"Unknown research agent(s): {', '.join(unknown)}\n"
+                f"Valid names: {', '.join(agent_configs)}"
+            )
+        agent_configs = {name: agent_configs[name] for name in only_agents}
+    research_agents = create_research_agents(only=only_agents)
 
     research_tasks = create_research_tasks(symbol, research_agents, agent_configs)
-    researcher_names = [agent.role for agent in research_agents]
-    trading_task = create_trading_task(
-        symbol,
-        trading_agent,
-        context=research_tasks,
-        researcher_names=researcher_names,
-    )
+    agents = list(research_agents)
+    tasks = list(research_tasks)
+    if include_trading:
+        trading_agent = create_trading_agent()
+        researcher_names = [agent.role for agent in research_agents]
+        trading_task = create_trading_task(
+            symbol,
+            trading_agent,
+            context=research_tasks,
+            researcher_names=researcher_names,
+        )
+        agents.append(trading_agent)
+        tasks.append(trading_task)
 
     crew = Crew(
-        agents=research_agents + [trading_agent],
-        tasks=research_tasks + [trading_task],
+        agents=agents,
+        tasks=tasks,
         process=Process.sequential,
         tracing=True,
         verbose=True,
@@ -58,16 +71,37 @@ def run(symbol: str = "AAPL"):
 
     result = crew.kickoff()
     print("\n" + "=" * 70)
-    print("TRADING DECISION (from Portfolio & Trading Analyst)")
+    print("TRADING DECISION (from Portfolio & Trading Analyst)" if include_trading else "RESEARCH RESULT")
     print("=" * 70)
     print(result)
 
 
 def main():
-    import sys
+    import argparse
 
-    symbol = sys.argv[1] if len(sys.argv) > 1 else "AAPL"
-    run(symbol)
+    parser = argparse.ArgumentParser(
+        description="Run research agents (+ trading analyst) for a symbol."
+    )
+    parser.add_argument("symbol", nargs="?", default="AAPL")
+    parser.add_argument(
+        "--agents",
+        default=None,
+        help="Comma-separated research agent names to run "
+        "(config/agents.yaml keys, e.g. risk_analyst,quant_technical). "
+        "Omit to run all research agents.",
+    )
+    parser.add_argument(
+        "--no-trading",
+        action="store_true",
+        help="Run research agents only, skip the trading analyst.",
+    )
+    args = parser.parse_args()
+    only = (
+        [name.strip() for name in args.agents.split(",") if name.strip()]
+        if args.agents
+        else None
+    )
+    run(args.symbol, only_agents=only, include_trading=not args.no_trading)
 
 
 if __name__ == "__main__":
