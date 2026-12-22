@@ -1,8 +1,11 @@
 """Research and Trading tasks for CrewAI orchestration."""
 
+import json
 from typing import Dict, List, Optional
 
 from crewai import Task
+
+from src.contracts import ResearchBrief, TradeDecision
 
 DEFAULT_RESEARCH_DESCRIPTION = (
     "Conduct thorough research on {symbol} from the perspective of your role "
@@ -29,11 +32,18 @@ def _print_brief_callback(role: str):
     """Return a task callback that prints each researcher's brief as it completes."""
 
     def callback(output):
-        raw = getattr(output, "raw", None) or getattr(output, "summary", None) or str(output)
+        model = getattr(output, "pydantic", None)
+        body = (
+            json.dumps(model.model_dump(), indent=2, ensure_ascii=True, default=str)
+            if model is not None
+            else getattr(output, "raw", None)
+            or getattr(output, "summary", None)
+            or str(output)
+        )
         print("\n" + "=" * 70)
-        print(f"RESEARCH BRIEF  —  {role}")
+        print(f"RESEARCH BRIEF  -  {role}")
         print("=" * 70)
-        print(raw)
+        print(body)
         return output
 
     return callback
@@ -62,6 +72,7 @@ def create_research_tasks(
                 description=description.format(symbol=symbol, role=agent.role),
                 expected_output=expected_output.format(symbol=symbol, role=agent.role),
                 agent=agent,
+                output_pydantic=ResearchBrief,
                 callback=_print_brief_callback(agent.role),
             )
         )
@@ -98,5 +109,6 @@ def create_trading_task(
             "reason for holding; and (4) a risk assessment."
         ),
         agent=agent,
+        output_pydantic=TradeDecision,
         context=context or [],
     )

@@ -1,5 +1,6 @@
 """Tests for task factories."""
 
+from src.contracts import ResearchBrief, TradeDecision
 from src.tasks.research_task import create_research_tasks, create_trading_task
 
 
@@ -34,3 +35,14 @@ def test_trading_task_description_mentions_symbol(trading_agent):
     task = create_trading_task("NVDA", trading_agent)
     assert "NVDA" in task.description
     assert task.expected_output
+
+
+def test_research_tasks_use_typed_contract(research_agents, profiles):
+    tasks = create_research_tasks("AAPL", research_agents, profiles)
+    for task in tasks:
+        assert task.output_pydantic is ResearchBrief
+
+
+def test_trading_task_uses_typed_contract(trading_agent):
+    task = create_trading_task("AAPL", trading_agent)
+    assert task.output_pydantic is TradeDecision
