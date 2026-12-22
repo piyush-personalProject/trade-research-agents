@@ -1,5 +1,26 @@
 """Main entry point - orchestrates Research and Trading agents via CrewAI."""
 
+import sys
+
+
+def _force_utf8_stdio() -> None:
+    """Reconfigure stdio to UTF-8 before CrewAI imports.
+
+    On Windows, Python defaults stdout/stderr to cp1252, which cannot encode the
+    emoji and other Unicode CrewAI prints during a run (event-bus status lines,
+    the ephemeral trace link). Those prints raise ``UnicodeEncodeError`` and, in
+    the tracing path, abort ephemeral trace sharing. Reconfiguring the streams
+    to UTF-8 first makes tracing and console output work reliably.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
+_force_utf8_stdio()
+
 from dotenv import load_dotenv
 from crewai import Crew, Process
 
