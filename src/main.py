@@ -31,6 +31,7 @@ def run(symbol: str = "AAPL"):
         agents=research_agents + [trading_agent],
         tasks=research_tasks + [trading_task],
         process=Process.sequential,
+        tracing=True,
         verbose=True,
     )
 

@@ -6,6 +6,8 @@ from typing import List
 import yaml
 from crewai import Agent
 
+from src.tools.tiger_mcp_tools import get_tiger_tools
+
 CONFIG_PATH = Path(__file__).resolve().parent.parent.parent / "config" / "agents.yaml"
 
 
@@ -24,6 +26,7 @@ def load_research_agent_configs() -> dict:
 def create_research_agents(llm=None) -> List[Agent]:
     """Build one CrewAI Agent per research profile defined in config."""
     profiles = load_research_agent_configs()
+    tools = get_tiger_tools()
     agents = []
     for name, cfg in profiles.items():
         agents.append(
@@ -31,7 +34,7 @@ def create_research_agents(llm=None) -> List[Agent]:
                 role=cfg.get("role", name),
                 goal=cfg.get("goal", ""),
                 backstory=cfg.get("backstory", ""),
-                tools=[],
+                tools=tools,
                 llm=llm,
                 verbose=cfg.get("verbose", True),
                 allow_delegation=cfg.get("allow_delegation", False),
@@ -49,7 +52,7 @@ def create_research_agent(llm=None) -> Agent:
         role="Financial Research Analyst",
         goal="Gather and synthesize market research to support trading decisions.",
         backstory="You are an experienced financial research analyst.",
-        tools=[],
+        tools=get_tiger_tools(),
         llm=llm,
         verbose=True,
         allow_delegation=False,

@@ -19,3 +19,4 @@ build/
 .mcp.json
 .tiger_mcp_tokens.json
 scripts/.authcode_state.json
+.crewai/
