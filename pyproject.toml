@@ -1,0 +1,24 @@
+[project]
+name = "trading-research-agents"
+version = "0.1.0"
+description = "Trading and Research agents using CrewAI with Tiger Broker MCP server"
+requires-python = ">=3.10"
+dependencies = [
+    "crewai>=0.90.0",
+    "crewai-tools>=0.20.0",
+    "python-dotenv>=1.0.0",
+    "mcp>=1.0.0",
+    "pydantic>=2.0.0",
+    "requests>=2.31.0",
+    "tigeropen>=0.0.5",
+]
+
+[project.scripts]
+run-agents = "src.main:main"
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

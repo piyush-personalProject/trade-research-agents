@@ -1,0 +1,9 @@
+{
+  "_comment": "Tiger MCP is a remote Streamable HTTP server protected by OAuth 2.0 (not an npm package). This project authenticates through the Python wrapper in src/tools/tiger_mcp_tools.py using the authorization-code + PKCE flow with client_id TIGER_CLIENT_ID and resource https://mcp.tigerfintech.com/mcp. Run scripts/tiger_auth.py once to cache a token. For an external MCP host, point it at the URL below and perform the same OAuth flow.",
+  "mcpServers": {
+    "tiger-broker": {
+      "url": "https://mcp.tigerfintech.com/mcp",
+      "type": "streamable-http"
+    }
+  }
+}

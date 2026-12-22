@@ -1,0 +1,33 @@
+# Task templates. The runtime reads per-agent task instructions from
+# config/agents.yaml (each researcher's `task_description` / `expected_output`).
+# The templates below are the generic fallback (used by any researcher without a
+# custom template) and the trading task. Keep these in sync with
+# src/tasks/research_task.py.
+
+research_task:
+  description: >
+    Conduct thorough research on {symbol} from the perspective of your role. Fetch
+    relevant market data, news, sentiment, and fundamentals. Produce a concise
+    research brief with a clear bullish/bearish/neutral stance and supporting
+    rationale, staying within your specialty.
+  expected_output: >
+    A research brief for the symbol including your specialty's analysis, a
+    directional bias (bullish/bearish/neutral), and supporting rationale.
+
+trading_task:
+  description: >
+    Based on the research for {symbol}, review the briefs produced by the research
+    analysts. Choose the researcher whose analysis is most relevant and
+    well-supported for a near-term trade, then validate that thesis using live Tiger
+    Broker data (quote, positions, account balance) and produce a concrete trade
+    recommendation. Respect account limits and risk controls. If the recommendation
+    is buy or sell, preview the order with tiger_preview_order, then submit it with
+    tiger_place_order; otherwise hold and do not trade. Explicitly state the REASON
+    you placed (or did not place) the order: which researcher's brief you relied on,
+    the supporting live evidence, and the risk logic behind the decision.
+  expected_output: >
+    A trade decision summary with explicit sections: (1) which researcher's brief you
+    relied on and why; (2) a clear buy / sell / hold recommendation with supporting
+    live price, position, and account context; (3) the REASON the order was placed or
+    not placed, including the order id, quantity, side, and price if submitted, or
+    the specific reason for holding; and (4) a risk assessment.

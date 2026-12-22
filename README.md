@@ -1,0 +1,301 @@
+# Trading & Research Agents
+
+A [CrewAI](https://crewai.com)-based multi-agent system that runs **multiple config-driven Research Agents** alongside a **Trading Analyst Agent**, integrated with the **Tiger Broker MCP server** for live market data and account/portfolio information.
+
+The system takes a stock symbol, produces research briefs from several specialist researchers (each defined in `config/agents.yaml`), lets the trading analyst **choose** the most relevant brief, validates it against live Tiger Broker data, and outputs a concrete **buy / sell / hold** recommendation with supporting evidence.
+
+---
+
+## Table of Contents
+
+1. [Overview](#overview)
+2. [How the Agents Work](#how-the-agents-work)
+3. [Project Structure](#project-structure)
+4. [Prerequisites](#prerequisites)
+5. [Setup](#setup)
+6. [Tiger MCP Configuration](#tiger-mcp-configuration)
+7. [Running](#running)
+8. [Configuration Files](#configuration-files)
+9. [Troubleshooting](#troubleshooting)
+
+---
+
+## Overview
+
+The crew runs multiple research agents in parallel, then a single trading analyst
+(`Process.sequential`):
+
+```
+┌──────────────────────┐
+│  Research Agents     │
+│  (from config, e.g.  │
+│   Equity Screener /  │
+│   DCF / Risk /       │
+│   Earnings /         │
+│   Portfolio /        │
+│   Technical)         │
+└──────────┬───────────┘
+           │  one brief each
+           ▼
+┌──────────────────────────────┐     ┌──────────────────────────────┐
+│  Portfolio & Trading Analyst │ ──▶ │  Tiger Broker live quote,    │
+│  (chooses a researcher)      │     │  positions, account + orders │
+└──────────────────────────────┘     └──────────────────────────────┘
+           │                              │
+           ▼                              ▼
+   Selected thesis + rationale    Concrete recommendation
+                                  (BUY / SELL / HOLD, possibly an order)
+```
+
+Every research agent's system prompt (role/goal/backstory) is read from
+`config/agents.yaml` under `research_agents`, so adding a researcher is a config-only
+change. The trading analyst receives all briefs and picks the most relevant one to
+reason on, then validates it against live Tiger Broker data.
+
+---
+
+## How the Agents Work
+
+### 1. Research Agents — `src/agents/research_agent.py`
+
+Research agents are **config-driven**: each entry under `research_agents` in
+`config/agents.yaml` becomes one CrewAI Agent whose role/goal/backstory is its system
+prompt and whose `task_description` / `expected_output` drive its task instructions.
+The default profiles are six specialist researchers:
+
+| Researcher | Persona / Focus |
+|-----------|-----------------|
+| `equity_screener` | Goldman Sachs-style top-10 stock screen (P/E vs sector, growth, D/E, dividends, moat, targets, risk) |
+| `dcf_valuator` | Morgan Stanley-style DCF valuation deep dive (projections, WACC, terminal value, sensitivity) |
+| `risk_analyst` | Bridgewater-inspired portfolio risk assessment (correlation, concentration, stress test, hedging) |
+| `earnings_analyst` | JPMorgan-level pre-earnings breakdown (beat/miss, consensus, implied move, play call) |
+| `portfolio_strategist` | BlackRock-style portfolio construction (allocation, ETFs, IPS, rebalancing) |
+| `quant_technical` | Citadel-grade technical analysis (trends, indicators, patterns, entry/stop/target) |
+
+Each research agent has **no tools of its own** (`tools=[]`). It relies on the LLM's
+reasoning to produce a *concise, structured* brief rather than raw data dumps. Each
+brief includes:
+
+- Specialty analysis (technical / fundamental / sentiment)
+- A directional bias — **bullish / bearish / neutral** — with rationale
+
+Add, remove, or rename researchers in `config/agents.yaml`; the runtime builds one
+agent (and one task) per entry. Research agents do **not** delegate
+(`allow_delegation=False`) and always run before the trading analyst. All briefs are
+passed to the trading analyst, which chooses the most relevant one.
+
+### 2. Trading Analyst Agent — `src/agents/trading_agent.py`
+
+**Role:** Portfolio & Trading Analyst
+**Goal:** Analyze the portfolio and current market state through Tiger Broker and
+produce a concrete trade recommendation grounded in the research brief, while
+respecting risk limits and account constraints.
+
+Unlike the research agent, the trading analyst is **attached to live Tiger Broker tools**
+via `get_tiger_tools()`. It is expected to *call these tools itself* during the task to
+gather hard evidence:
+
+| It can ask Tiger Broker for... | Using the tool |
+|--------------------------------|----------------|
+| Latest real-time quote(s) | `tiger_market_data` → MCP `get_quote` |
+| Current account holdings | `tiger_positions` → MCP `get_positions` |
+| Account balance / buying power | `tiger_account_info` → MCP `get_assets` |
+| Resolve a name/ticker | `tiger_search_symbols` → MCP `search_symbols` |
+
+Its output contract (defined by `create_trading_task`) is:
+
+- A clear **buy / sell / hold** recommendation
+- Supporting live price, position, and account context
+- A risk assessment and the reason for the recommendation
+
+> **Two data paths.** Tiger's *MCP* server exposes only read tools (all OAuth
+> scopes are `:read`), so it provides quotes, positions, and account data only.
+> **Order execution** goes through Tiger's *OpenAPI REST* gateway (the official
+> `tigeropen` SDK) via `src/tools/tiger_trade_tools.py`, which is wired only to the
+> trading analyst. The research analyst has no tools and never places orders.
+> Execution is **off by default** (`TIGER_DRY_RUN=true` previews orders instead of
+> submitting them).
+
+### The hand-off between them
+
+```
+Research brief (qualitative)
+   ├─ current price / movement
+   ├─ news + sentiment
+   ├─ fundamentals
+   └─ bias: bullish / bearish / neutral
+              │
+              ▼  passed as research_context
+Trading Analyst (quantitative validation)
+   ├─ tiger_market_data   → confirm live price vs. brief
+   ├─ tiger_positions     → existing exposure?
+   ├─ tiger_account_info  → capacity / buying power?
+   └─ tiger_search_symbols→ resolve symbol if needed
+              │
+              ▼
+   BUY / SELL / HOLD recommendation + rationale + risk note
+```
+
+---
+
+## Project Structure
+
+```
+trading-research-agents/
+├── config/
+│   ├── agents.yaml          # Declarative agent roles/goals/backstories
+│   └── tasks.yaml           # Declarative task templates
+├── src/
+│   ├── main.py              # Entry point: builds crew and runs it
+│   ├── agents/
+│   │   ├── research_agent.py   # Research agent factory
+│   │   └── trading_agent.py    # Trading analyst agent factory
+│   ├── tasks/
+│   │   └── research_task.py    # Research + trading task factories
+│   └── tools/
+│       ├── tiger_mcp_tools.py    # CrewAI tools wrapping Tiger MCP (read-only)
+│       └── tiger_trade_tools.py  # CrewAI tools wrapping Tiger OpenAPI (orders)
+├── scripts/
+│   └── tiger_auth.py        # One-time OAuth authorization helper
+├── tests/
+├── mcp_config.json          # Tiger Broker MCP server reference
+├── .env.example             # Environment variable template
+├── pyproject.toml           # Package/dependency config
+└── README.md
+```
+
+---
+
+## Prerequisites
+
+- Python >= 3.10
+- A Tiger Broker account with MCP access
+- An OpenAI API key (used by the CrewAI agents' LLM)
+
+No Node.js or `npx` is required — Tiger MCP is a remote Streamable HTTP server, not an
+npm package.
+
+---
+
+## Setup
+
+```powershell
+# 1. Create and activate a virtual environment
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+
+# 2. Install the package and dependencies
+pip install -e .
+
+# 3. Create your environment file from the template
+Copy-Item .env.example .env
+
+# 4. Edit .env with your real credentials (see below)
+```
+
+---
+
+## Tiger MCP Configuration
+
+Tiger Broker's MCP server is a **remote Streamable HTTP** endpoint at
+`https://mcp.tigerfintech.com/mcp`, protected by **OAuth 2.0** (authorization-code +
+PKCE, public client, no secret). The Python wrapper in `src/tools/tiger_mcp_tools.py`
+handles client registration, the OAuth flow, token caching, and automatic token refresh.
+
+### 1. Credentials — `.env`
+
+Actual secrets live in `.env` (never commit this file; it is git-ignored). Copy
+`.env.example` and fill in:
+
+| Variable | Description |
+|----------|-------------|
+| `OPENAI_API_KEY` | OpenAI key used by the agents' LLM |
+| `TIGER_API_KEY` | Tiger Broker API key (OpenAPI REST auth; not used by MCP) |
+| `TIGER_API_SECRET` | Tiger Broker API secret (OpenAPI REST auth; not used by MCP) |
+| `TIGER_ACCOUNT_NUMBER` | Your Tiger Broker account number |
+| `TIGER_ENVIRONMENT` | `PROD` (live) or `SANDBOX` (paper) |
+| `TIGER_CLIENT_ID` | Optional pre-registered OAuth client id (public client). If empty, the app auto-registers one on first run. |
+| `TIGER_TIGER_ID` | Tiger developer app id (required for order placement) |
+| `TIGER_PRIVATE_KEY` | RSA private key for OpenAPI signing (PEM, path, or base64) |
+| `TIGER_DRY_RUN` | `true` (default) = preview orders only; `false` = place live orders |
+
+### 2. One-time OAuth authorization
+
+The first time the tools are used, Tiger requires interactive approval. Run:
+
+```powershell
+.venv\Scripts\python.exe scripts\tiger_auth.py
+```
+
+This prints an authorization URL. Open it, approve access, and (if the browser is not
+on the same machine) paste the redirected `localhost:3000/callback?code=...` URL when
+prompted. The resulting tokens are cached in `.tiger_mcp_tokens.json` (git-ignored) and
+refreshed automatically thereafter. Re-run with `--reset` to force a fresh authorization.
+
+### 3. Tools exposed to the Trading Analyst
+
+`src/tools/tiger_mcp_tools.py` defines four read-only CrewAI tools backed by the remote
+MCP server:
+
+| Tool | Name | MCP endpoint | Purpose |
+|------|------|--------------|---------|
+| `TigerMarketDataTool` | `tiger_market_data` | `get_quote` | Latest quote/price for one or more symbols |
+| `TigerPositionsTool` | `tiger_positions` | `get_positions` | Current holdings/positions |
+| `TigerAccountInfoTool` | `tiger_account_info` | `get_assets` | Account asset snapshot (balance, buying power) |
+| `TigerSearchSymbolsTool` | `tiger_search_symbols` | `search_symbols` | Resolve company/product names to symbols |
+
+`src/tools/tiger_trade_tools.py` adds four order-execution tools backed by Tiger's
+OpenAPI REST gateway (the `tigeropen` SDK):
+
+| Tool | Name | OpenAPI call | Purpose |
+|------|------|--------------|---------|
+| `TigerPlaceOrderTool` | `tiger_place_order` | `place_order` | Submit a BUY/SELL market or limit order |
+| `TigerPreviewOrderTool` | `tiger_preview_order` | `preview_order` | Preview an order without submitting |
+| `TigerCancelOrderTool` | `tiger_cancel_order` | `cancel_order` | Cancel an open order by id |
+| `TigerOrderStatusTool` | `tiger_order_status` | `get_order` | Query order status/fills |
+
+The read-only tools are attached to the Trading Analyst via `get_tiger_tools()` and the
+order tools via `get_tiger_trade_tools()` in `src/agents/trading_agent.py`. The research
+agent is created with `tools=[]` and cannot place orders.
+
+---
+
+## Running
+
+```powershell
+# Use the default symbol (AAPL)
+python -m src.main
+
+# Specify a symbol
+python -m src.main TSLA
+```
+
+The crew runs research first, then trading, and prints the final result.
+
+---
+
+## Configuration Files
+
+- `config/agents.yaml` — roles, goals, and backstories for both agents.
+- `config/tasks.yaml` — task templates with `{symbol}` / `{research_context}` placeholders.
+
+> These YAML files are provided as declarative reference. The runtime currently
+> constructs agents/tasks in Python (`src/agents/`, `src/tasks/`). If you edit the YAML,
+> keep it in sync with the Python factories (or wire the YAML into `src/main.py`).
+
+---
+
+## Troubleshooting
+
+- **`Error fetching quote for ...` / `Error fetching account info: ...`** — the cached
+  token is missing or expired. Re-run `scripts\tiger_auth.py` to re-authorize.
+- **`Token refresh failed`** — the cached refresh token was revoked or rotated
+  externally; run `scripts\tiger_auth.py --reset`.
+- **OpenAI errors** — confirm `OPENAI_API_KEY` is set in `.env`.
+- **`mcp` import errors** — run `pip install -e .` to install all declared dependencies.
+- **`The 'tigeropen' package is not installed`** — run `pip install tigeropen` (or
+  `pip install -e .`) to enable order placement.
+- **`TIGER_TIGER_ID is not set`** — order placement requires your Tiger developer app
+  id; add it to `.env`.
+- **Order tools return `DRY RUN ...`** — `TIGER_DRY_RUN` defaults to `true`. Set it to
+  `false` (and `TIGER_ENVIRONMENT=SANDBOX` first) to actually submit orders.
