@@ -100,8 +100,9 @@ two distinct API surfaces (read-only MCP vs. order-execution OpenAPI).
 filters and a `trading` opt-in (research-only by default).
 `run_watchlist()` skips NYSE holidays/weekends (ET calendar) unless
 `--force`, runs `src.main.run()` per symbol, writes
-`reports/YYYY-MM-DD-<SYMBOL>.md`, and isolates per-symbol failures.
-Intended for cron / Task Scheduler pre-market runs.
+`reports/YYYY-MM-DD-HHMM-<SYMBOL>.md`, and isolates per-symbol failures.
+Runs one-shot under cron / Task Scheduler, or in loop mode
+(`--interval-hours 4 [--max-runs N]`) for frequent intraday runs.
 
 ### 1. `src/main.py` — orchestration entry point
 

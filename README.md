@@ -375,26 +375,32 @@ The crew runs research first, then trading, and prints the final result.
 Run agents frequently for several symbols with one command:
 
 ```bash
-python scripts/run_watchlist.py           # skips US holidays/weekends
+python scripts/run_watchlist.py           # one-shot, skips US holidays/weekends
 python scripts/run_watchlist.py --force   # run anyway
+python scripts/run_watchlist.py --interval-hours 4            # loop every 4 hours
+python scripts/run_watchlist.py --interval-hours 4 --max-runs 6
 ```
 
 Symbols, per-symbol agent filters, and trading-analyst opt-in live in
 `config/watchlist.yaml` (research-only by default for unattended runs).
-Reports are written to `reports/YYYY-MM-DD-<SYMBOL>.md` (git-ignored);
+Reports are written to `reports/YYYY-MM-DD-HHMM-<SYMBOL>.md` (ET,
+git-ignored, timestamped so intraday runs do not overwrite each other);
 one symbol failing does not stop the rest, and the exit code is non-zero
 if any symbol failed.
 
-Schedule it pre-market, e.g. cron on macOS/Linux (weekdays 21:00 SGT):
+Schedule it either with loop mode above (process stays alive; Ctrl+C stops;
+dies on reboot/logout) or with the OS scheduler calling the one-shot form.
+Cron every 4 hours on macOS/Linux:
 
 ```cron
-0 21 * * 1-5 cd ~/trade-research-agents && .venv/bin/python scripts/run_watchlist.py >> watchlist.log 2>&1
+0 */4 * * 1-5 cd ~/trade-research-agents && .venv/bin/python scripts/run_watchlist.py >> watchlist.log 2>&1
 ```
 
-On Windows use Task Scheduler (daily 21:00, action
+On Windows use Task Scheduler (daily trigger, repeat every 4 hours, action
 `.venv\Scripts\python.exe scripts\run_watchlist.py`). The machine must be
-awake; keep unattended runs research-only until approval/audit guardrails
-are in place.
+awake; each run costs LLM calls per symbol/agent, so trim per-symbol
+`agents` in the watchlist for frequent intraday runs. Keep unattended runs
+research-only until approval/audit guardrails are in place.
 
 ## Tracing
 

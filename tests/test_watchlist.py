@@ -49,7 +49,9 @@ def test_run_watchlist_writes_reports(tmp_path):
     assert not summary["skipped"]
     assert all(r["ok"] for r in summary["results"])
     assert calls == [("NVDA", None, False), ("AAPL", ["risk_analyst"], True)]
-    report = (tmp_path / "2026-12-23-NVDA.md").read_text()
+    reports = list(tmp_path.glob("2026-12-23-*-NVDA.md"))
+    assert len(reports) == 1  # timestamped: YYYY-MM-DD-HHMM-SYMBOL.md
+    report = reports[0].read_text()
     assert "brief for NVDA" in report
     assert "research-only" in report
 

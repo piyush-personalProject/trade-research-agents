@@ -4,7 +4,8 @@ Designed for scheduled/frequent runs (cron / Task Scheduler):
 - Research-only by default per entry (trading analyst opt-in per symbol).
 - Skips US market holidays/weekends unless --force.
 - One symbol failing does not stop the rest; summary + exit code report it.
-- Reports land in reports/YYYY-MM-DD-<SYMBOL>.md (git-ignored).
+- Reports land in reports/YYYY-MM-DD-HHMM-<SYMBOL>.md (ET, git-ignored),
+  so repeated intraday runs do not overwrite each other.
 """
 
 from __future__ import annotations
@@ -94,7 +95,8 @@ def run_watchlist(
                 only_agents=entry.get("agents"),
                 include_trading=bool(entry.get("trading", False)),
             )
-            report = reports_dir / f"{today.isoformat()}-{symbol}.md"
+            stamp = datetime.now(ET).strftime("%H%M")
+            report = reports_dir / f"{today.isoformat()}-{stamp}-{symbol}.md"
             report.write_text(
                 f"# {symbol} — {today.isoformat()}\n\n"
                 f"- Run at (ET): {started}\n"
