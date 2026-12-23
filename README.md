@@ -64,16 +64,19 @@ reason on, then validates it against live Tiger Broker data.
 Research agents are **config-driven**: each entry under `research_agents` in
 `config/agents.yaml` becomes one CrewAI Agent whose role/goal/backstory is its system
 prompt and whose `task_description` / `expected_output` drive its task instructions.
-The default profiles are six specialist researchers:
+The default profiles are six specialist researchers, each named for a famous
+investment manager and following that manager's strategy. They run **in
+parallel** (`async_execution=True` on research tasks); the trading analyst
+runs after all briefs complete:
 
-| Researcher | Persona / Focus |
-|-----------|-----------------|
-| `equity_screener` | Goldman Sachs-style top-10 stock screen (P/E vs sector, growth, D/E, dividends, moat, targets, risk) |
-| `dcf_valuator` | Morgan Stanley-style DCF valuation deep dive (projections, WACC, terminal value, sensitivity) |
-| `risk_analyst` | Bridgewater-inspired portfolio risk assessment (correlation, concentration, stress test, hedging) |
-| `earnings_analyst` | JPMorgan-level pre-earnings breakdown (beat/miss, consensus, implied move, play call) |
-| `portfolio_strategist` | BlackRock-style portfolio construction (allocation, ETFs, IPS, rebalancing) |
-| `quant_technical` | Citadel-grade technical analysis (trends, indicators, patterns, entry/stop/target) |
+| Researcher | Manager — Strategy |
+|-----------|--------------------|
+| `equity_screener` | **Warren Buffett — Value & Moat Screening**: top-10 stock screen (P/E vs sector, growth, D/E, dividends, moat, targets, risk) |
+| `dcf_valuator` | **Benjamin Graham — Intrinsic Value (DCF) Analysis**: DCF deep dive (projections, WACC, terminal value, sensitivity) |
+| `risk_analyst` | **Ray Dalio — All-Weather Portfolio Risk**: correlation, concentration, stress test, hedging |
+| `earnings_analyst` | **Peter Lynch — Earnings & Growth (GARP) Research**: pre-earnings breakdown (beat/miss, consensus, implied move, play call) |
+| `portfolio_strategist` | **David Swensen — Endowment Portfolio Construction**: allocation, ETFs, IPS, rebalancing |
+| `quant_technical` | **Jim Simons — Quantitative & Technical Analysis**: trends, indicators, patterns, entry/stop/target |
 
 Each research agent is wired to the **read-only Tiger MCP tools** via
 `get_tiger_tools()` — live quotes (`tiger_market_data`), positions

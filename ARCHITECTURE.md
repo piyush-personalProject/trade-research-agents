@@ -128,9 +128,11 @@ Key facts:
 
 - **One crew, many agents.** All research agents and the trading analyst live in a single
   `Crew`. There is no manual loop or custom scheduler — CrewAI drives execution.
-- **`Process.sequential`.** Tasks run in the order they are listed: all research tasks
-  first, then the trading task. The trading task is passed the research tasks via its
-  `context`, which is how the briefs reach the trading analyst.
+- **`Process.sequential` + parallel research.** Research tasks carry
+  `async_execution=True`, so the six manager-strategy researchers (Buffett,
+  Graham, Dalio, Lynch, Swensen, Simons — see `config/agents.yaml` roles) run
+  concurrently; the trading task runs after all briefs complete and receives
+  them via its `context`.
 
 ### 2. `src/agents/research_agent.py` — config-driven research agents
 
@@ -208,9 +210,9 @@ The critical glue points are:
    receive **different** tool lists, CrewAI also enforces the permission boundary (read-only
    vs. order execution).
 
-4. **`Process.sequential`.** CrewAI schedules tasks in list order and awaits each before
-   starting the next. This is what guarantees the trading task runs *after* all briefs exist
-   and therefore always has a complete `context`.
+4. **`Process.sequential` with `async_execution` research tasks.** Research
+   tasks run in parallel; CrewAI awaits all of them before the trading task,
+   which therefore always has a complete `context`.
 
 5. **`kickoff()`.** The single entry call that starts execution and returns the final task's
    output (the trade decision).
@@ -233,7 +235,7 @@ sequenceDiagram
     M->>M: load_dotenv() + build agents/tasks from config
     M->>C: Crew(...).kickoff()
 
-    loop for each research task (Process.sequential)
+    par research tasks in parallel (async_execution)
         C->>R: run research task (description from agents.yaml)
         R->>TM: tiger_market_data / tiger_positions / tiger_account_info
         TM-->>R: live market/account data
@@ -293,7 +295,7 @@ Only the trading analyst is granted the `Write` set; research agents are read-on
 |---|---|---|---|
 | 1 | **Config-driven agents** | Agent personas live in `config/agents.yaml`; a Python factory builds one `Agent` per entry | Prompts are decoupled from code, so researchers can be added/removed/tuned without a redeploy. The single source of truth avoids drift between prompt and wiring. |
 | 2 | **One agent per research specialty** | Six narrow specialists (screener, DCF, risk, earnings, portfolio, technical) rather than one generalist | Separation of concerns keeps each brief focused and internally coherent; the downstream analyst gets independently reasoned, comparable briefs instead of one monolith. |
-| 3 | **`Process.sequential`** | Research tasks, then the trading task, in a fixed order | Deterministic and simple: no manager agent to prompt or misroute. The cost is that independent research briefs run one-after-another rather than concurrently — acceptable for correctness-first financial reasoning, and easy to change later. |
+| 3 | **Parallel research, sequential decision** | Research tasks `async_execution=True` under `Process.sequential`; trading task after all briefs | Independent manager-strategy briefs run concurrently (wall-clock ≈ slowest brief); the dependent decision stays deterministic with complete context. |
 | 4 | **`context`-based hand-off** | Trading task receives `context=research_tasks` instead of a hand-rolled pipeline | Uses CrewAI's native output-injection rather than custom serialization; the analyst sees every brief verbatim and chooses the best one. |
 | 5 | **Least-privilege tools** | Researchers get only read-only MCP tools; order tools attach only to the trading analyst | Enforces a structural segregation between analysis and execution — researchers *cannot* place orders, which limits blast radius and matches the analyst-as-approver design. |
 | 6 | **Two API paths (MCP vs. OpenAPI)** | Reads via remote MCP; order writes via `tigeropen` OpenAPI REST | Tiger's MCP server exposes only `:read` OAuth scopes, so execution must go through the RSA-signed OpenAPI gateway. The split mirrors Tiger's actual capability surface instead of fighting it. |

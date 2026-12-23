@@ -60,6 +60,8 @@ def create_research_tasks(
     ``expected_output`` in ``agent_configs`` (config/agents.yaml). Agents without a
     custom template fall back to the generic research brief. Each task prints its
     brief via a callback as soon as it finishes (before the trading task runs).
+    Research tasks run in parallel (async_execution=True); the trading task,
+    which depends on all briefs via context, runs after they complete.
     """
     agent_configs = agent_configs or {}
     tasks = []
@@ -74,6 +76,7 @@ def create_research_tasks(
                 agent=agent,
                 output_pydantic=ResearchBrief,
                 callback=_print_brief_callback(agent.role),
+                async_execution=True,
             )
         )
     return tasks

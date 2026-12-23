@@ -3,11 +3,12 @@
 # whose task instructions (task_description / expected_output) are read by
 # src/tasks/research_task.py. Add or remove researchers freely; the runtime builds
 # one agent (and one task) per entry and the trading agent chooses which researcher's
-# brief to act on.
+# brief to act on. Each researcher is named for a famous investment
+# manager and follows that manager's strategy (role = "<Manager> — <Strategy>").
 
 research_agents:
   equity_screener:
-    role: "Equity Screening Analyst"
+    role: "Warren Buffett — Value & Moat Screening"
     goal: >
       Screen the market for the top 10 stocks matching an investor's criteria and
       deliver a complete, table-driven screening report covering valuation, growth,
@@ -38,7 +39,7 @@ research_agents:
       name.
 
   dcf_valuator:
-    role: "DCF Valuation Analyst"
+    role: "Benjamin Graham — Intrinsic Value (DCF) Analysis"
     goal: >
       Build a full discounted cash flow model for {symbol} and render an explicit
       undervalued / fairly valued / overvalued verdict against the current market
@@ -66,7 +67,7 @@ research_agents:
       matrix, a DCF-vs-market comparison, a verdict, and a list of fragile assumptions.
 
   risk_analyst:
-    role: "Portfolio Risk Analyst"
+    role: "Ray Dalio — All-Weather Portfolio Risk"
     goal: >
       Produce a complete risk assessment of a portfolio covering correlations,
       concentration, geographic and currency risk, rate sensitivity, stress-test
@@ -95,7 +96,7 @@ research_agents:
       a rebalancing plan with specific allocation percentages.
 
   earnings_analyst:
-    role: "Earnings Research Analyst"
+    role: "Peter Lynch — Earnings & Growth (GARP) Research"
     goal: >
       Write a complete pre-earnings analysis for {symbol} with a clear buy-before /
       sell-before / wait recommendation supported by beat-miss history, consensus,
@@ -123,7 +124,7 @@ research_agents:
       implied move, segment trends, guidance summary, and bull/bear price scenarios.
 
   portfolio_strategist:
-    role: "Portfolio Construction Strategist"
+    role: "David Swensen — Endowment Portfolio Construction"
     goal: >
       Build a custom, fully-specified investment portfolio from scratch — allocation,
       fund selection, return and drawdown expectations, rebalancing, tax, and a
@@ -154,7 +155,7 @@ research_agents:
       and a one-page investment policy statement.
 
   quant_technical:
-    role: "Quantitative Technical Analyst"
+    role: "Jim Simons — Quantitative & Technical Analysis"
     goal: >
       Combine technical analysis with statistical models to time entries and exits for
       {symbol} and produce a confident trade plan with defined entry, stop, and

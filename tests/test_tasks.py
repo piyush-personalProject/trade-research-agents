@@ -46,3 +46,18 @@ def test_research_tasks_use_typed_contract(research_agents, profiles):
 def test_trading_task_uses_typed_contract(trading_agent):
     task = create_trading_task("AAPL", trading_agent)
     assert task.output_pydantic is TradeDecision
+
+
+def test_research_tasks_run_in_parallel(research_agents, profiles):
+    from src.tasks.research_task import create_research_tasks, create_trading_task
+
+    tasks = create_research_tasks("NVDA", research_agents, profiles)
+    assert tasks and all(t.async_execution for t in tasks)
+
+
+def test_research_agents_named_for_famous_managers(profiles):
+    roles = " | ".join(cfg["role"] for cfg in profiles.values())
+    for manager in ("Buffett", "Graham", "Dalio", "Lynch", "Swensen", "Simons"):
+        assert manager in roles
+    # role format: "<Manager> — <Strategy>"
+    assert all("—" in cfg["role"] for cfg in profiles.values())
