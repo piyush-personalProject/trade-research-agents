@@ -434,6 +434,14 @@ Local JSONL traces by default — no CrewAI cloud account needed. Each run
 appends task/LLM/tool events to `traces/YYYY-MM-DD-HHMMSS-<SYMBOL>.jsonl`
 (git-ignored); the path is printed at run start.
 
+Export a trace or report to PDF (no extra dependency):
+
+```bash
+python scripts/export_pdf.py --latest-trace
+python scripts/export_pdf.py --latest-report
+python scripts/export_pdf.py traces/<file>.jsonl --out trace.pdf
+```
+
 CrewAI cloud ephemeral tracing is opt-in only (viewing full traces there
 requires account signup): set `CREWAI_CLOUD_TRACING=true` in `.env`.
 
