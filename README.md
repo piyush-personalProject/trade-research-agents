@@ -430,32 +430,12 @@ research-only until approval/audit guardrails are in place.
 
 ## Tracing
 
-CrewAI built-in tracing is enabled (`tracing=True` on the `Crew` in `src/main.py`),
-which records agent decisions, task timelines, tool calls, and LLM calls for each run.
+Local JSONL traces by default — no CrewAI cloud account needed. Each run
+appends task/LLM/tool events to `traces/YYYY-MM-DD-HHMMSS-<SYMBOL>.jsonl`
+(git-ignored); the path is printed at run start.
 
-```powershell
-# One-time: opt in to trace collection
-.venv\Scripts\crewai.exe traces enable
-
-# Run the crew; a trace link is printed when it finishes
-python -m src.main AMD
-```
-
-**Linux / macOS (bash):**
-
-```bash
-# One-time: opt in to trace collection
-.venv/bin/crewai traces enable
-
-# Run the crew; a trace link is printed when it finishes
-python -m src.main AMD
-```
-
-Open the printed `View traces: <link>` URL to inspect the run in the CrewAI AMP
-dashboard (`app.crewai.com`). Once `crewai traces enable` has been run (or you answer
-`y` at the first-run prompt), every run uploads its trace automatically. Traces can be
-viewed without a full account via the ephemeral link; run `crewai login` to tie traces
-to a persistent account.
+CrewAI cloud ephemeral tracing is opt-in only (viewing full traces there
+requires account signup): set `CREWAI_CLOUD_TRACING=true` in `.env`.
 
 ---
 

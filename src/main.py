@@ -32,6 +32,7 @@ from src.agents.research_agent import (
 )
 from src.agents.trading_agent import create_trading_agent
 from src.tasks.research_task import create_research_tasks, create_trading_task
+from src.trace_log import LocalTraceLog, cloud_tracing_enabled
 
 
 def run(symbol: str = "AAPL", only_agents=None, include_trading: bool = True,
@@ -75,11 +76,13 @@ def run(symbol: str = "AAPL", only_agents=None, include_trading: bool = True,
         agents=agents,
         tasks=tasks,
         process=Process.sequential,
-        tracing=True,
+        tracing=cloud_tracing_enabled(),
         verbose=True,
     )
 
-    result = crew.kickoff()
+    with LocalTraceLog(symbol) as trace_log:
+        print(f"Local trace: {trace_log.path}")
+        result = crew.kickoff()
     print("\n" + "=" * 70)
     print("TRADING DECISION (from Portfolio & Trading Analyst)" if include_trading else "RESEARCH RESULT")
     print("=" * 70)
