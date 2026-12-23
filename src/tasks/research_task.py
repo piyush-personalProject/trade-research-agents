@@ -103,6 +103,7 @@ def create_research_tasks(
     symbol: str,
     agents: List,
     agent_configs: Optional[Dict] = None,
+    parallel: bool = True,
 ) -> List[Task]:
     """Create one research task per research agent.
 
@@ -110,7 +111,8 @@ def create_research_tasks(
     ``expected_output`` in ``agent_configs`` (config/agents.yaml). Agents without a
     custom template fall back to the generic research brief. Each task prints its
     brief via a callback as soon as it finishes (before the trading task runs).
-    Research tasks run in parallel (async_execution=True); the trading task,
+    Research tasks run in parallel by default (async_execution=parallel);
+    parallel=False runs them sequentially. The trading task,
     which depends on all briefs via context, runs after they complete.
     """
     agent_configs = agent_configs or {}
@@ -129,7 +131,7 @@ def create_research_tasks(
                 guardrail=make_output_guardrail(ResearchBrief),
                 guardrail_max_retries=3,
                 callback=_print_brief_callback(agent.role),
-                async_execution=True,
+                async_execution=parallel,
             )
         )
     return tasks

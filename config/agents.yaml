@@ -6,6 +6,10 @@
 # brief to act on. Each researcher is named for a famous investment
 # manager and follows that manager's strategy (role = "<Manager> — <Strategy>").
 
+# Research execution: parallel (default) | sequential.
+# CLI --parallel/--sequential and watchlist per-symbol execution override this.
+execution: parallel
+
 research_agents:
   equity_screener:
     role: "Warren Buffett — Value & Moat Screening"

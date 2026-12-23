@@ -55,11 +55,20 @@ def load_watchlist(path: Path = DEFAULT_CONFIG) -> List[dict]:
             isinstance(agents, list) and all(isinstance(a, str) for a in agents)
         ):
             raise ValueError(f"agents must be a list of names: {entry!r}")
+        execution = entry.get("execution")
+        if execution is not None:
+            execution = str(execution).strip().lower()
+            if execution not in ("parallel", "sequential"):
+                raise ValueError(
+                    f"Invalid execution {execution!r} for {entry['symbol']}. "
+                    "Valid modes: parallel, sequential"
+                )
         cleaned.append(
             {
                 "symbol": str(entry["symbol"]).upper(),
                 "agents": agents or None,
                 "trading": bool(entry.get("trading", False)),
+                "execution": execution,
             }
         )
     return cleaned
@@ -94,6 +103,7 @@ def run_watchlist(
                 symbol,
                 only_agents=entry.get("agents"),
                 include_trading=bool(entry.get("trading", False)),
+                execution=entry.get("execution"),
             )
             stamp = datetime.now(ET).strftime("%H%M")
             report = reports_dir / f"{today.isoformat()}-{stamp}-{symbol}.md"

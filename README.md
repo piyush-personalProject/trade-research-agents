@@ -360,7 +360,15 @@ python -m src.main NVDA --agents risk_analyst,quant_technical
 
 # Research only, skip the trading analyst
 python -m src.main NVDA --agents risk_analyst --no-trading
+
+# Research execution: parallel is default (config/agents.yaml `execution:`)
+python -m src.main NVDA --sequential   # one researcher after another
+python -m src.main NVDA --parallel     # force parallel
 ```
+
+Precedence: CLI flag > watchlist per-symbol `execution:` >
+`config/agents.yaml` top-level `execution:` > parallel default. Sequential
+helps with LLM/broker rate limits and debugging; parallel is faster.
 
 Valid `--agents` names are the `research_agents` keys in `config/agents.yaml`:
 `equity_screener`, `dcf_valuator`, `risk_analyst`, `earnings_analyst`,

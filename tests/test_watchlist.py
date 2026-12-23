@@ -21,7 +21,7 @@ def test_load_watchlist_defaults(tmp_path):
     cfg = tmp_path / "watchlist.yaml"
     cfg.write_text("watchlist:\n  - symbol: nvda\n  - symbol: AAPL\n    agents: [risk_analyst]\n    trading: true\n")
     entries = load_watchlist(cfg)
-    assert entries[0] == {"symbol": "NVDA", "agents": None, "trading": False}
+    assert entries[0] == {"symbol": "NVDA", "agents": None, "trading": False, "execution": None}
     assert entries[1]["agents"] == ["risk_analyst"]
     assert entries[1]["trading"] is True
 
@@ -36,7 +36,7 @@ def test_load_watchlist_rejects_bad_entries(tmp_path):
 def test_run_watchlist_writes_reports(tmp_path):
     calls = []
 
-    def fake_runner(symbol, only_agents=None, include_trading=False):
+    def fake_runner(symbol, only_agents=None, include_trading=False, execution=None):
         calls.append((symbol, only_agents, include_trading))
         return f"brief for {symbol}"
 
@@ -67,7 +67,7 @@ def test_run_watchlist_skips_holiday_unless_forced(tmp_path):
 
 
 def test_run_watchlist_one_failure_does_not_stop_rest(tmp_path):
-    def flaky(symbol, only_agents=None, include_trading=False):
+    def flaky(symbol, only_agents=None, include_trading=False, execution=None):
         if symbol == "BAD":
             raise RuntimeError("boom")
         return "ok"

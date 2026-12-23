@@ -23,6 +23,26 @@ def load_research_agent_configs() -> dict:
     return profiles
 
 
+EXECUTION_MODES = ("parallel", "sequential")
+DEFAULT_EXECUTION = "parallel"
+
+
+def load_execution_mode(path=None) -> str:
+    """Execution mode from config/agents.yaml top-level `execution:`.
+
+    Defaults to parallel when absent; invalid values raise ValueError.
+    """
+    with (path or CONFIG_PATH).open(encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    mode = str(data.get("execution") or DEFAULT_EXECUTION).strip().lower()
+    if mode not in EXECUTION_MODES:
+        raise ValueError(
+            f"Invalid execution mode {mode!r} in config. "
+            f"Valid modes: {', '.join(EXECUTION_MODES)}"
+        )
+    return mode
+
+
 def create_research_agents(llm=None, only=None) -> List[Agent]:
     """Build CrewAI Agents for research profiles in config.
 

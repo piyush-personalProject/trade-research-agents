@@ -129,8 +129,10 @@ Key facts:
 
 - **One crew, many agents.** All research agents and the trading analyst live in a single
   `Crew`. There is no manual loop or custom scheduler — CrewAI drives execution.
-- **`Process.sequential` + parallel research.** Research tasks carry
-  `async_execution=True`, so the six manager-strategy researchers (Buffett,
+- **`Process.sequential` + parallel research.** Research tasks carry `async_execution` from the execution mode
+  (`config/agents.yaml` `execution: parallel|sequential`, default parallel;
+  CLI `--parallel`/`--sequential` and watchlist per-symbol `execution:`
+  override), so by default the six manager-strategy researchers (Buffett,
   Graham, Dalio, Lynch, Swensen, Simons — see `config/agents.yaml` roles) run
   concurrently; the trading task runs after all briefs complete and receives
   them via its `context`.

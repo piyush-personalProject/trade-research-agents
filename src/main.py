@@ -25,14 +25,17 @@ from dotenv import load_dotenv
 from crewai import Crew, Process
 
 from src.agents.research_agent import (
+    EXECUTION_MODES,
     create_research_agents,
+    load_execution_mode,
     load_research_agent_configs,
 )
 from src.agents.trading_agent import create_trading_agent
 from src.tasks.research_task import create_research_tasks, create_trading_task
 
 
-def run(symbol: str = "AAPL", only_agents=None, include_trading: bool = True):
+def run(symbol: str = "AAPL", only_agents=None, include_trading: bool = True,
+        execution=None):
     load_dotenv()
 
     agent_configs = load_research_agent_configs()
@@ -46,7 +49,14 @@ def run(symbol: str = "AAPL", only_agents=None, include_trading: bool = True):
         agent_configs = {name: agent_configs[name] for name in only_agents}
     research_agents = create_research_agents(only=only_agents)
 
-    research_tasks = create_research_tasks(symbol, research_agents, agent_configs)
+    mode = (execution or load_execution_mode()).strip().lower()
+    if mode not in EXECUTION_MODES:
+        raise SystemExit(
+            f"Invalid execution mode {mode!r}. Valid modes: {', '.join(EXECUTION_MODES)}"
+        )
+    research_tasks = create_research_tasks(
+        symbol, research_agents, agent_configs, parallel=(mode == "parallel")
+    )
     agents = list(research_agents)
     tasks = list(research_tasks)
     if include_trading:
@@ -91,6 +101,15 @@ def main():
         "(config/agents.yaml keys, e.g. risk_analyst,quant_technical). "
         "Omit to run all research agents.",
     )
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--parallel", dest="execution", action="store_const", const="parallel",
+        help="Run research agents in parallel (default, or config/agents.yaml).",
+    )
+    mode_group.add_argument(
+        "--sequential", dest="execution", action="store_const", const="sequential",
+        help="Run research agents one after another.",
+    )
     parser.add_argument(
         "--no-trading",
         action="store_true",
@@ -102,7 +121,8 @@ def main():
         if args.agents
         else None
     )
-    run(args.symbol, only_agents=only, include_trading=not args.no_trading)
+    run(args.symbol, only_agents=only, include_trading=not args.no_trading,
+        execution=args.execution)
 
 
 if __name__ == "__main__":
