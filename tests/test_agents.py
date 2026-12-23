@@ -48,3 +48,29 @@ def test_trading_agent_has_read_and_order_tools(trading_agent):
     assert len(tool_names) == 8
     assert trading_agent.allow_delegation is False
     assert trading_agent.role == "Portfolio & Trading Analyst"
+
+
+def test_create_research_agents_filter_subset(profiles):
+    from src.agents.research_agent import create_research_agents
+
+    names = list(profiles)[:2]
+    agents = create_research_agents(only=names)
+    assert len(agents) == 2
+    assert {agent.role for agent in agents} == {profiles[n]["role"] for n in names}
+
+
+def test_create_research_agents_filter_unknown_raises():
+    import pytest
+
+    from src.agents.research_agent import create_research_agents
+
+    with pytest.raises(ValueError, match="Unknown research agent"):
+        create_research_agents(only=["no_such_agent"])
+
+
+def test_create_research_agents_no_filter_builds_all(research_agents, profiles):
+    from src.agents.research_agent import create_research_agents
+
+    assert len(create_research_agents(only=None)) == len(profiles)
+    assert len(create_research_agents(only=[])) == len(profiles)
+    assert len(research_agents) == len(profiles)

@@ -172,7 +172,7 @@ trading-research-agents/
 │       └── tiger_trade_tools.py  # CrewAI tools wrapping Tiger OpenAPI (orders)
 ├── scripts/
 │   └── tiger_auth.py        # One-time OAuth authorization helper
-├── tests/
+├── tests/                     # pytest suite (agents, tasks, tools, guardrails, CLI)
 ├── mcp_config.json          # Tiger Broker MCP server reference
 ├── .env.example             # Environment variable template
 ├── pyproject.toml           # Package/dependency config
@@ -408,6 +408,18 @@ to a persistent account.
 > keep it in sync with the Python factories (or wire the YAML into `src/main.py`).
 
 ---
+
+## Tests
+
+```bash
+pip install -e ".[test]"
+python -m pytest
+```
+
+The suite covers agent factories (including the `--agents` filter: default all,
+subset, unknown-name error), task factories, tool wiring, trading guardrails, and
+CLI parsing (`--agents` / `--no-trading`, crew execution mocked — no LLM or broker
+calls).
 
 ## Troubleshooting
 

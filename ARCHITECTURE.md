@@ -30,12 +30,12 @@ flowchart TB
     end
 
     subgraph Inputs["Inputs"]
-        CLI["CLI<br/>python -m src.main AAPL"]
+        CLI["CLI<br/>python -m src.main AAPL [--agents a,b] [--no-trading]"]
         ENV[".env<br/>secrets + flags"]
     end
 
     subgraph Factories["Factory layer (src/)"]
-        RAF["src/agents/research_agent.py<br/>create_research_agents()"]
+        RAF["src/agents/research_agent.py<br/>create_research_agents(only=...)"]
         TAF["src/agents/trading_agent.py<br/>create_trading_agent()"]
         TKF["src/tasks/research_task.py<br/>create_research_tasks() / create_trading_task()"]
     end
@@ -96,13 +96,18 @@ two distinct API surfaces (read-only MCP vs. order-execution OpenAPI).
 
 ### 1. `src/main.py` — orchestration entry point
 
-`run(symbol)` does everything: loads environment, builds agents, builds tasks, assembles a
-`Crew`, and calls `kickoff()` (`src/main.py:14-42`).
+`run(symbol, only_agents=None, include_trading=True)` does everything: loads environment,
+builds agents, builds tasks, assembles a `Crew`, and calls `kickoff()`. The CLI
+(`python -m src.main [SYMBOL] [--agents name,...] [--no-trading]`) parses arguments with
+`argparse`: with no `--agents` filter all research agents run; `--agents` runs only the
+named `research_agents` profiles from `config/agents.yaml` (unknown names exit with the
+valid list, before any LLM call); `--no-trading` skips the trading analyst for
+research-only runs.
 
 ```python
 crew = Crew(
-    agents=research_agents + [trading_agent],
-    tasks=research_tasks + [trading_task],
+    agents=agents,  # selected research agents (+ trading analyst unless --no-trading)
+    tasks=tasks,    # their tasks, trading task last with research tasks as context
     process=Process.sequential,
     tracing=True,
     verbose=True,
@@ -121,7 +126,9 @@ Key facts:
 ### 2. `src/agents/research_agent.py` — config-driven research agents
 
 `load_research_agent_configs()` reads `config/agents.yaml` under `research_agents`, and
-`create_research_agents()` builds one `Agent` per entry (`src/agents/research_agent.py:26-43`).
+`create_research_agents(only=None)` builds one `Agent` per entry — or only the profiles
+named in `only` (the `--agents` filter); unknown names raise `ValueError` listing valid
+names. `only=None`/empty builds all profiles.
 Each agent gets:
 
 - `role` / `goal` / `backstory` — its system prompt (the "persona").
