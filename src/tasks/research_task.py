@@ -8,6 +8,8 @@ from pydantic import BaseModel, ValidationError
 
 from crewai import Task
 
+from src.safe_print import safe_print
+
 from src.contracts import ResearchBrief, TradeDecision
 
 DEFAULT_RESEARCH_DESCRIPTION = (
@@ -90,10 +92,10 @@ def _print_brief_callback(role: str):
             or getattr(output, "summary", None)
             or str(output)
         )
-        print("\n" + "=" * 70)
-        print(f"RESEARCH BRIEF  -  {role}")
-        print("=" * 70)
-        print(body)
+        safe_print("\n" + "=" * 70)
+        safe_print(f"RESEARCH BRIEF  -  {role}")
+        safe_print("=" * 70)
+        safe_print(body)
         return output
 
     return callback
