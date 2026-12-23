@@ -2,6 +2,8 @@
 
 from crewai import Agent
 
+from src.agents.research_agent import resolve_model
+
 from src.tools.tiger_mcp_tools import get_tiger_tools
 from src.tools.tiger_trade_tools import get_tiger_trade_tools
 
@@ -23,7 +25,7 @@ def create_trading_agent(llm=None) -> Agent:
             "before submitting them and only trade within the account's risk limits."
         ),
         tools=get_tiger_tools() + get_tiger_trade_tools(),
-        llm=llm,
+        llm=llm if llm is not None else resolve_model("trading"),
         verbose=True,
         allow_delegation=False,
     )

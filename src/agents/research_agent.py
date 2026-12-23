@@ -1,5 +1,6 @@
 """Research Agents - config-driven: each profile's system prompt lives in config/agents.yaml."""
 
+import os
 from pathlib import Path
 from typing import List
 
@@ -43,6 +44,29 @@ def load_execution_mode(path=None) -> str:
     return mode
 
 
+def load_model_tiers(path=None) -> dict:
+    """Model tiers from config/agents.yaml top-level `models:` block."""
+    with (path or CONFIG_PATH).open(encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    models = data.get("models") or {}
+    return {
+        "research": models.get("research"),
+        "trading": models.get("trading"),
+    }
+
+
+def resolve_model(tier: str, agent_cfg: dict = None, path=None):
+    """Model for a tier/agent. Precedence: per-agent YAML `model:` >
+    env RESEARCH_MODEL/TRADING_MODEL > config `models:` tier > None
+    (CrewAI default)."""
+    if agent_cfg and agent_cfg.get("model"):
+        return str(agent_cfg["model"])
+    env = os.getenv(f"{tier.upper()}_MODEL", "").strip()
+    if env:
+        return env
+    return load_model_tiers(path).get(tier)
+
+
 def create_research_agents(llm=None, only=None) -> List[Agent]:
     """Build CrewAI Agents for research profiles in config.
 
@@ -67,7 +91,7 @@ def create_research_agents(llm=None, only=None) -> List[Agent]:
                 goal=cfg.get("goal", ""),
                 backstory=cfg.get("backstory", ""),
                 tools=tools,
-                llm=llm,
+                llm=llm if llm is not None else resolve_model("research", cfg),
                 verbose=cfg.get("verbose", True),
                 allow_delegation=cfg.get("allow_delegation", False),
             )

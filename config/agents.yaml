@@ -10,6 +10,13 @@
 # CLI --parallel/--sequential and watchlist per-symbol execution override this.
 execution: parallel
 
+# Per-agent model tiering: cheap/fast model for researchers, strong model
+# for the trading analyst. Per-agent `model:` overrides the tier default.
+# Env RESEARCH_MODEL / TRADING_MODEL override these tier defaults.
+models:
+  research: gpt-4o-mini
+  trading: gpt-4o
+
 research_agents:
   equity_screener:
     role: "Warren Buffett — Value & Moat Screening"
@@ -43,6 +50,7 @@ research_agents:
       name.
 
   dcf_valuator:
+    model: gpt-4o  # maths-heavy: strong tier
     role: "Benjamin Graham — Intrinsic Value (DCF) Analysis"
     goal: >
       Build a full discounted cash flow model for {symbol} and render an explicit
@@ -71,6 +79,7 @@ research_agents:
       matrix, a DCF-vs-market comparison, a verdict, and a list of fragile assumptions.
 
   risk_analyst:
+    model: gpt-4o  # judgement-heavy: strong tier
     role: "Ray Dalio — All-Weather Portfolio Risk"
     goal: >
       Produce a complete risk assessment of a portfolio covering correlations,

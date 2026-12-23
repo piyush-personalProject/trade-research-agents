@@ -378,6 +378,24 @@ The crew runs research first, then trading, and prints the final result.
 
 ---
 
+## Model tiering (cost control)
+
+Researchers run on a cheap/fast model, the trading analyst on a strong
+model — configured in `config/agents.yaml`:
+
+```yaml
+models:
+  research: gpt-4o-mini   # default for researchers
+  trading: gpt-4o         # trading analyst
+research_agents:
+  dcf_valuator:
+    model: gpt-4o         # per-agent override (maths/judgement-heavy)
+```
+
+Precedence: per-agent `model:` > env `RESEARCH_MODEL` / `TRADING_MODEL` >
+`models:` tier > CrewAI default. OpenAI prompt caching is automatic for
+repeated prompt prefixes; no code needed.
+
 ## Scheduled watchlist runs
 
 Run agents frequently for several symbols with one command:
