@@ -367,6 +367,32 @@ The crew runs research first, then trading, and prints the final result.
 
 ---
 
+## Scheduled watchlist runs
+
+Run agents frequently for several symbols with one command:
+
+```bash
+python scripts/run_watchlist.py           # skips US holidays/weekends
+python scripts/run_watchlist.py --force   # run anyway
+```
+
+Symbols, per-symbol agent filters, and trading-analyst opt-in live in
+`config/watchlist.yaml` (research-only by default for unattended runs).
+Reports are written to `reports/YYYY-MM-DD-<SYMBOL>.md` (git-ignored);
+one symbol failing does not stop the rest, and the exit code is non-zero
+if any symbol failed.
+
+Schedule it pre-market, e.g. cron on macOS/Linux (weekdays 21:00 SGT):
+
+```cron
+0 21 * * 1-5 cd ~/trade-research-agents && .venv/bin/python scripts/run_watchlist.py >> watchlist.log 2>&1
+```
+
+On Windows use Task Scheduler (daily 21:00, action
+`.venv\Scripts\python.exe scripts\run_watchlist.py`). The machine must be
+awake; keep unattended runs research-only until approval/audit guardrails
+are in place.
+
 ## Tracing
 
 CrewAI built-in tracing is enabled (`tracing=True` on the `Crew` in `src/main.py`),

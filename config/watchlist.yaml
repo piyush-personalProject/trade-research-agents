@@ -1,0 +1,9 @@
+# Watchlist for scripts/run_watchlist.py (scheduled/frequent runs).
+# Each entry: symbol, optional agents filter (omit = all research agents),
+# optional trading flag (default false: research-only for unattended runs).
+watchlist:
+  - symbol: NVDA
+  - symbol: AAPL
+    agents: [risk_analyst, quant_technical]
+  # - symbol: TSLA
+  #   trading: true   # include trading analyst (still dry-run by default)

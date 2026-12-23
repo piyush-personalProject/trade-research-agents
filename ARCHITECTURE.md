@@ -94,6 +94,15 @@ two distinct API surfaces (read-only MCP vs. order-execution OpenAPI).
 
 ## Component breakdown
 
+### 0. `scripts/run_watchlist.py` + `src/watchlist.py` — scheduled runs
+
+`config/watchlist.yaml` lists symbols with optional per-symbol `agents`
+filters and a `trading` opt-in (research-only by default).
+`run_watchlist()` skips NYSE holidays/weekends (ET calendar) unless
+`--force`, runs `src.main.run()` per symbol, writes
+`reports/YYYY-MM-DD-<SYMBOL>.md`, and isolates per-symbol failures.
+Intended for cron / Task Scheduler pre-market runs.
+
 ### 1. `src/main.py` — orchestration entry point
 
 `run(symbol, only_agents=None, include_trading=True)` does everything: loads environment,

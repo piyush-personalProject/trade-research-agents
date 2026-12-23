@@ -74,6 +74,7 @@ def run(symbol: str = "AAPL", only_agents=None, include_trading: bool = True):
     print("TRADING DECISION (from Portfolio & Trading Analyst)" if include_trading else "RESEARCH RESULT")
     print("=" * 70)
     print(result)
+    return result
 
 
 def main():
