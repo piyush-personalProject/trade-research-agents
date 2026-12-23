@@ -1,25 +1,43 @@
 """Main entry point - orchestrates Research and Trading agents via CrewAI."""
 
+import os
 import sys
 
 
-def _force_utf8_stdio() -> None:
-    """Reconfigure stdio to UTF-8 before CrewAI imports.
+def _unwrap_rich_file_proxy() -> None:
+    """Remove rich FileProxy wrappers from stdio before anything touches them.
 
-    On Windows, Python defaults stdout/stderr to cp1252, which cannot encode the
-    emoji and other Unicode CrewAI prints during a run (event-bus status lines,
-    the ephemeral trace link). Those prints raise ``UnicodeEncodeError`` and, in
-    the tracing path, abort ephemeral trace sharing. Reconfiguring the streams
-    to UTF-8 first makes tracing and console output work reliably.
+    CrewAI/rich live display replaces sys.stdout with a FileProxy; if the
+    proxy ends up referencing itself (re-wrap, interrupted run), every
+    attribute access recurses -> RecursionError, then segfault on macOS.
+    Restore the real streams (sys.__stdout__/__stderr__ fallback).
     """
+    for name, real_name in (("stdout", "__stdout__"), ("stderr", "__stderr__")):
+        stream = getattr(sys, name, None)
+        seen = set()
+        while (stream is not None and type(stream).__name__ == "FileProxy"
+               and id(stream) not in seen):
+            seen.add(id(stream))
+            stream = stream.__dict__.get("_FileProxy__file") or stream.__dict__.get("file")
+        if stream is None or id(stream) in seen:
+            stream = getattr(sys, real_name, None)
+        if stream is not None and stream is not getattr(sys, name, None):
+            setattr(sys, name, stream)
+
+
+def _force_utf8_stdio() -> None:
+    """Reconfigure stdio to UTF-8 before CrewAI imports (Windows cp1252
+    cannot encode CrewAI's emoji/Unicode prints)."""
+    _unwrap_rich_file_proxy()
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
+        except (AttributeError, ValueError, RecursionError):
             pass
 
 
 _force_utf8_stdio()
+os.environ.setdefault("NO_COLOR", "1")
 
 from dotenv import load_dotenv
 from crewai import Crew, Process
