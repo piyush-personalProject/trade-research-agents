@@ -1,7 +1,10 @@
 """Research and Trading tasks for CrewAI orchestration."""
 
 import json
-from typing import Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Tuple, Type
+
+from pydantic import BaseModel, ValidationError
 
 from crewai import Task
 
@@ -13,6 +16,53 @@ DEFAULT_RESEARCH_DESCRIPTION = (
     "Produce a concise research brief with a clear bullish/bearish/neutral stance "
     "and supporting rationale, staying within your specialty."
 )
+
+STRICT_JSON_INSTRUCTION = (
+    " Respond with ONE valid JSON object only (no markdown, no commentary): "
+    "every key double-quoted, every string double-quoted, no trailing commas, "
+    "no unquoted values. Example shape: "
+    '{"symbol": "NVDA", "stance": "bullish", "confidence": 0.7}.'
+)
+
+
+def repair_json_text(text: str) -> str:
+    """Repair common LLM JSON slips: unquoted keys, single quotes, trailing commas."""
+    repaired = re.sub(r"([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:", r'\1"\2":', text)
+    repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
+    return repaired
+
+
+def make_output_guardrail(model: Type[BaseModel]):
+    """CrewAI guardrail: validate/repair structured output, retry on failure.
+
+    Returns (True, output) when output parses into ``model`` (after repair),
+    else (False, feedback) so CrewAI retries the task with that feedback
+    (guardrail_max_retries) instead of crashing the whole crew on one
+    malformed JSON brief.
+    """
+
+    def guardrail(output) -> Tuple[bool, Any]:
+        parsed = getattr(output, "pydantic", None)
+        if isinstance(parsed, model):
+            return True, output
+        raw = getattr(output, "raw", None) or str(output)
+        match = re.search(r"\{.*\}", raw, re.DOTALL)
+        candidate = match.group() if match else raw
+        for text in (candidate, repair_json_text(candidate)):
+            try:
+                validated = model.model_validate_json(text)
+            except ValidationError:
+                continue
+            output.pydantic = validated
+            return True, output
+        return False, (
+            f"Output was not valid JSON for {model.__name__}. "
+            "Reply with ONE valid JSON object only: every key and string "
+            "double-quoted, no trailing commas, no markdown fences."
+        )
+
+    return guardrail
+
 
 DEFAULT_RESEARCH_OUTPUT = (
     "A research brief for the symbol including your specialty's analysis, a "
@@ -72,9 +122,12 @@ def create_research_tasks(
         tasks.append(
             Task(
                 description=description.format(symbol=symbol, role=agent.role),
-                expected_output=expected_output.format(symbol=symbol, role=agent.role),
+                expected_output=expected_output.format(symbol=symbol, role=agent.role)
+                + STRICT_JSON_INSTRUCTION,
                 agent=agent,
                 output_pydantic=ResearchBrief,
+                guardrail=make_output_guardrail(ResearchBrief),
+                guardrail_max_retries=3,
                 callback=_print_brief_callback(agent.role),
                 async_execution=True,
             )
@@ -115,5 +168,7 @@ def create_trading_task(
         ),
         agent=agent,
         output_pydantic=TradeDecision,
+        guardrail=make_output_guardrail(TradeDecision),
+        guardrail_max_retries=3,
         context=context or [],
     )
